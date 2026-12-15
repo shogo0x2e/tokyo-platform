@@ -39,7 +39,28 @@
     #loading.failed .line:after{display:none}
     #loading.failed #status{max-width:360px;letter-spacing:.02em;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
     #guide,#reflections,#returnHint{position:fixed;background:#111412ac;border:1px solid #ffffff30;border-radius:7px;box-shadow:0 2px 20px #0002;backdrop-filter:blur(12px);font-size:12px;letter-spacing:.06em;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;white-space:nowrap}
-    #reflections{top:max(28px,calc(12px + env(safe-area-inset-top)));right:max(28px,calc(12px + env(safe-area-inset-right)))}
+    #topRight{position:fixed;top:max(28px,calc(12px + env(safe-area-inset-top)));right:max(28px,calc(12px + env(safe-area-inset-right)));display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none;z-index:10}
+    #reflections{position:static}
+    #vrDock{display:flex;flex-direction:column;align-items:flex-end;gap:8px;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;pointer-events:none}
+    .ready:not(.vr-presenting) #vrDock{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+    .vr-actions{display:flex;align-items:center;gap:8px}
+    #btnVR,#btnVrPerf{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:7px;background:#101713dc;backdrop-filter:blur(12px);box-shadow:0 2px 20px #0003;font-size:12px;font-weight:600;letter-spacing:.05em;transition:background .18s,color .18s,border-color .18s,opacity .18s;touch-action:manipulation}
+    #btnVR{border:1.5px solid #f68334;color:#fff9eb}
+    #btnVR svg{width:17px;height:17px;stroke:#f68334;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;transition:stroke .18s}
+    #btnVR:hover,#btnVR:focus-visible{background:#f68334;color:#1b120b}
+    #btnVR:hover svg,#btnVR:focus-visible svg{stroke:#1b120b}
+    #btnVR[data-supported=false]{border-color:#f6833470;color:#d6d2ca}
+    #btnVR[data-supported=false]:hover{background:#1b201de8;color:#fff9eb}
+    #btnVR[data-supported=false]:hover svg{stroke:#f68334}
+    #btnVrPerf{border:1px solid #ffffff30;color:#f6f3ed;padding:7px 10px}
+    #btnVrPerf:hover{border-color:#ffce91;color:#ffce91}
+    #btnVrPerf[aria-pressed=true]{background:#ffce91;color:#22170e;border-color:#ffce91}
+    #guidePerf[aria-pressed=true]{color:white}
+    #vrDiag{max-width:290px;padding:8px 11px;border-radius:7px;background:#101713e6;border:1px solid #f6833470;box-shadow:0 4px 20px #0005;backdrop-filter:blur(12px);color:#f3efe6;font-size:11px;line-height:1.45;letter-spacing:.02em;white-space:normal;overflow-wrap:anywhere}
+    #vrDiag[hidden]{display:none}
+    #vrDiag strong{color:#ffce91;font-weight:600}
+    #vrDiag code{font:500 10.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffce91;background:#ffffff14;padding:1px 4px;border-radius:3px}
+    .vr-presenting #guide,.vr-presenting #reflections,.vr-presenting #returnHint,.vr-presenting #touchUI,.vr-presenting #perf,.vr-presenting #date{opacity:0;visibility:hidden;pointer-events:none}
     #guide,#returnHint{bottom:max(28px,calc(12px + env(safe-area-inset-bottom)));left:50%;transform:translateX(-50%)}
     #guide{display:flex;align-items:center;gap:21px;padding:10px 17px}
     #loading.failed~#guide,.ready .preview,body:not(.ready) .play{display:none}
@@ -50,7 +71,7 @@
     .ready #loading{opacity:0}
     .help #guide,.ready.help #reflections,.ready #reflections.peek,.ready:not(.help) #returnHint.show{visibility:visible;opacity:1;transition-delay:0s}
     button{display:inline-flex;align-items:center;color:#ffce91;font:inherit;letter-spacing:inherit;background:none;border:none;padding:3px 0;cursor:pointer}
-    .ready.help #cross,.ready.help #reflections,.ready:not(.help) #returnHint.show{pointer-events:auto}
+    .ready.help #cross,.ready.help #guidePerf,.ready.help #reflections,.ready:not(.help) #returnHint.show{pointer-events:auto}
     button:hover,button:focus-visible{color:white}
     button:focus-visible{outline:2px solid white;outline-offset:2px;border-radius:3px}
     button kbd{box-shadow:inset 0 0 0 1px currentColor}
@@ -96,7 +117,10 @@
     .touch-btn[aria-pressed=true]{background:#ffce91;color:#22170e;border-color:#ffce91}
     .touch-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
     @media(max-width:640px),(max-height:500px){
-      #reflections{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));gap:8px;padding:6px 8px 6px 10px;font-size:11px}
+      #topRight{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));gap:6px}
+      #reflections{gap:8px;padding:6px 8px 6px 10px;font-size:11px}
+      #btnVR,#btnVrPerf{padding:6px 10px;font-size:11px}
+      #vrDiag{max-width:230px;font-size:10px}
       #reflections .methods button{min-width:44px;padding:4px 7px}
       #perf{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));min-width:148px;padding:7px 9px 8px;font-size:10px}
       #perfFps{font-size:13px}
@@ -141,9 +165,22 @@
     </dl>
   </div>
   <div id="date"><span id="year"></span><span id="era"></span></div>
-  <div id="reflections" role="group" aria-labelledby="reflectionTitle" aria-keyshortcuts="F" hidden>
-    <span><kbd>F</kbd><span id="reflectionTitle"></span></span>
-    <div class="methods"><button id="ssr">SSR</button><button id="planar"></button></div>
+  <div id="topRight">
+    <div id="vrDock">
+      <div class="vr-actions">
+        <button id="btnVR" type="button" data-supported="pending">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="3"/><path d="M9 17c1-2.4 5-2.4 6 0M6.5 11.5h.01M17.5 11.5h.01"/></svg>
+          <span id="vrLabel" lang="ja">VR で歩く</span>
+          <span id="vrLabelEn" lang="en">Enter VR</span>
+        </button>
+        <button id="btnVrPerf" type="button" aria-pressed="false">FPS</button>
+      </div>
+      <div id="vrDiag" role="status" hidden></div>
+    </div>
+    <div id="reflections" role="group" aria-labelledby="reflectionTitle" aria-keyshortcuts="F" hidden>
+      <span><kbd>F</kbd><span id="reflectionTitle"></span></span>
+      <div class="methods"><button id="ssr">SSR</button><button id="planar"></button></div>
+    </div>
   </div>
   <div id="guide">
     <button id="cross" aria-keyshortcuts="T" disabled>
@@ -160,7 +197,7 @@
     <span><kbd>C</kbd><span lang="ja">かがむ</span><span lang="en">Crouch</span></span>
     <span><kbd>R</kbd><span lang="ja">最初から</span><span lang="en">Restart</span></span>
     <span><kbd>M</kbd><span lang="ja">消音</span><span lang="en">Mute</span></span>
-    <span><kbd>P</kbd><span lang="ja">負荷表示</span><span lang="en">Stats</span></span>
+    <button id="guidePerf" type="button" aria-keyshortcuts="P" aria-pressed="false"><kbd>P</kbd><span lang="ja">負荷表示</span><span lang="en">Stats</span></button>
     <span><kbd>H</kbd><span lang="ja">操作表示</span><span lang="en">Controls</span></span>
   </div>
   <button id="returnHint" aria-keyshortcuts="T">

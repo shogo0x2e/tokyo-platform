@@ -48,6 +48,8 @@ export function stationUI(startInFuture:boolean){
   const btnMute=document.getElementById('btnMute')!
   const btnRestart=document.getElementById('btnRestart')!
   const btnPerf=document.getElementById('btnPerf')!
+  const btnVrPerf=document.getElementById('btnVrPerf')!
+  const guidePerf=document.getElementById('guidePerf')!
   const cross=document.querySelector<HTMLButtonElement>('#cross')!
   const returnHint=document.getElementById('returnHint')!
   const loading=document.getElementById('loading')!
@@ -91,6 +93,8 @@ export function stationUI(startInFuture:boolean){
     btnMute.setAttribute('aria-label',text.touch.mute)
     btnRestart.setAttribute('aria-label',text.touch.restart)
     btnPerf.setAttribute('aria-label',text.touch.perf)
+    btnVrPerf.setAttribute('aria-label',text.touch.perf)
+    guidePerf.setAttribute('aria-label',text.touch.perf)
     document.querySelector('canvas')!.setAttribute('aria-label',text.canvas)
     updateTime()
     if(failure){
@@ -117,19 +121,33 @@ export function stationUI(startInFuture:boolean){
       returnHint.classList.remove('show')
       try { localStorage.setItem(travelKey,'1') } catch { /* Remember for this page only. */ }
     },
+    setVRPresenting(presenting:boolean){
+      document.body.classList.toggle('vr-presenting',presenting)
+    },
     bindPerf(handler:()=>boolean){
       onPerfToggle=handler
-      btnPerf.onclick=()=>{
+      const onClick=()=>{
         const on=handler()
         btnPerf.setAttribute('aria-pressed',String(on))
+        btnVrPerf.setAttribute('aria-pressed',String(on))
+        guidePerf.setAttribute('aria-pressed',String(on))
       }
+      btnPerf.onclick=onClick
+      btnVrPerf.onclick=onClick
+      guidePerf.onclick=onClick
     },
     syncPerf(on:boolean){
       btnPerf.setAttribute('aria-pressed',String(on))
+      btnVrPerf.setAttribute('aria-pressed',String(on))
+      guidePerf.setAttribute('aria-pressed',String(on))
     },
     togglePerf(){
       const on=onPerfToggle?.()
-      if(typeof on==='boolean')btnPerf.setAttribute('aria-pressed',String(on))
+      if(typeof on==='boolean'){
+        btnPerf.setAttribute('aria-pressed',String(on))
+        btnVrPerf.setAttribute('aria-pressed',String(on))
+        guidePerf.setAttribute('aria-pressed',String(on))
+      }
     },
     toggleReflections(){
       if(reflections.hidden)return

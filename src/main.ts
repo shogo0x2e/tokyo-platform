@@ -24,6 +24,7 @@ import { shoals } from './fish'
 import { transit } from './transit'
 import { suspendedDebris } from './lift'
 import { yieldPage } from './startup'
+import { setupVR } from './vr'
 
 const params=new URLSearchParams(location.search)
 const startInFuture=params.get('year')==='2126'
@@ -37,9 +38,25 @@ async function boot() {
   camera.coordinateSystem=T.WebGPUCoordinateSystem
   ;(camera as unknown as {_reversedDepth:boolean})._reversedDepth=true
   let renderer:WebGPURenderer
+  let xrCompatibleAdapter=false
+  let xrInitError=''
+  const rendererOpts={canvas,powerPreference:'high-performance' as const,reversedDepthBuffer:true,trackTimestamp:true}
   try {
-    renderer=new WebGPURenderer({canvas,powerPreference:'high-performance',reversedDepthBuffer:true,trackTimestamp:true})
-    await renderer.init()
+    renderer=new WebGPURenderer(rendererOpts)
+    if('xr' in navigator){
+      renderer.xr.enabled=true
+      try {
+        await renderer.init()
+        xrCompatibleAdapter=true
+      } catch(xrErr) {
+        xrInitError=xrErr instanceof Error?`${xrErr.name}: ${xrErr.message}`:String(xrErr)
+        renderer=new WebGPURenderer(rendererOpts)
+        renderer.xr.enabled=false
+        await renderer.init()
+      }
+    } else {
+      await renderer.init()
+    }
   } catch(error) {
     throw new StartupError('webgpu', '', error)
   }
@@ -124,11 +141,23 @@ async function boot() {
   ui.bindPerf(()=>perf.toggle())
   ui.syncPerf(showPerf)
   const walk=walker(canvas,camera,ui)
+  const vr=setupVR({
+    renderer,
+    camera,
+    presentScene:scene,
+    futureScene:later,
+    weather,
+    walk,
+    ui,
+    xrCompatibleAdapter,
+    xrInitError,
+  })
   if(startInFuture){
     transit.travel()
     transit.age.value=1
   }
   function layout() {
+    if(renderer.xr.isPresenting)return
     const vw=window.visualViewport?.width??innerWidth
     const vh=window.visualViewport?.height??innerHeight
     camera.aspect=vw/vh
@@ -142,7 +171,7 @@ async function boot() {
   layout()
   // Compile both sets of shaders and allocate the transition targets before
   // the first crossing, while the loading sign still covers the canvas.
-  walk(0,0)
+  walk.step(0,0)
   ui.progress(90)
   await film.prepare(i=>ui.progress(91+2*i))
   releaseUploadedCpuMemory(
@@ -159,12 +188,11 @@ async function boot() {
   function frame(now:number) {
     const dt=Math.max(0,Math.min((now-prev)*.001,.072))
     prev=now
-    if(document.hidden) {
-      requestAnimationFrame(frame)
-      return
-    }
+    const presenting=renderer.xr.isPresenting
+    if(document.hidden && !presenting) return
     elapsed+=dt
-    transit.advance(dt,camera.position.z)
+    const playerZ=presenting?vr.getPlayerZ():camera.position.z
+    transit.advance(dt,playerZ)
     breeze.value=elapsed
     ui.display(elapsed,transit.age.value,transit.future)
     dustTime+=dt*(transit.running?transit.velocity.value/trainSpeed:1)
@@ -178,14 +206,21 @@ async function boot() {
       leaves(elapsed)
       fish(elapsed)
     }
-    const speed=walk(dt,elapsed)
     perf.setFuture(transit.age.value>=.5)
-    perf.begin(now)
-    film.draw(elapsed,speed)
-    perf.end(now)
-    requestAnimationFrame(frame)
+    if(presenting){
+      vr.update(dt,elapsed)
+      perf.begin(now)
+      renderer.render(vr.getActiveScene(),camera)
+      perf.end(now)
+    }else{
+      const speed=walk.step(dt,elapsed)
+      perf.begin(now)
+      film.draw(elapsed,speed)
+      perf.end(now)
+    }
   }
   frame(prev)
+  void renderer.setAnimationLoop(frame)
   ui.progress(100)
   ui.ready()
 }

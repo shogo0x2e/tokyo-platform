@@ -200,36 +200,11 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
   const down=(code:string)=>Number(keys.has(code))
-  return (dt:number,t:number)=>{
-    const time=transit.seconds
-    if(time<0){
-      manual=false
-      turnFrom=undefined
-    }
-    move(857*dt*(down('ArrowRight')-down('ArrowLeft')),631*dt*(down('ArrowDown')-down('ArrowUp')))
-    const strafe=clamp(down('KeyD')-down('KeyA')+stickX,-1,1)
-    const forward=clamp(down('KeyW')-down('KeyS')+stickY,-1,1)
-    const stickMag=Math.hypot(stickX,stickY)
-    // Only a stationary viewer glances up automatically. Any look or walking
-    // input takes over immediately, from the angle already on screen.
-    if(!transit.manual && time>.4 && time<4.5) {
-      if(strafe||forward)manual=true
-      if(!manual){
-        if(turnFrom===undefined){turnFrom=aim;tiltFrom=tilt}
-        const u=T.MathUtils.smootherstep(time,.67,4.18)
-        const arc=-.396-turnFrom
-        aim=turnFrom+Math.atan2(Math.sin(arc),Math.cos(arc))*u
-        tilt=T.MathUtils.lerp(tiltFrom,.117,u)
-      }
-    }
-    yaw=damp(yaw,aim,26,dt)
-    pitch=damp(pitch,tilt,25,dt)
-    crouch=damp(crouch,Math.max(down('KeyC'),crouchToggle?1:0),10,dt)
-    const fast=down('ShiftLeft')||down('ShiftRight')||stickMag>.85
-    const pace=(fast?3.12:1.69)*(1-crouch*.58)
-    const moveScale=Math.min(1,Math.hypot(strafe,forward))
-    const sin=Math.sin(yaw),cos=Math.cos(yaw)
-    target.set(strafe*cos-forward*sin,-forward*cos-strafe*sin)
+  function advanceLocomotion(
+    dt:number,t:number,dirX:number,dirZ:number,pace:number,moveScale:number,
+    forwardX:number,forwardZ:number,audioYaw:number
+  ){
+    target.set(dirX,dirZ)
     if(target.lengthSq()>0)target.normalize().multiplyScalar(pace*moveScale)
     velocity.lerp(target,1-Math.exp(-dt*(target.lengthSq()?10:14)))
     last.copy(pos)
@@ -242,31 +217,88 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     cycle+=traveled*Math.PI/stride
     if(Math.floor(cycle/Math.PI)!==old){
       const side=old%2?.111:-.111
-      const x=pos.x+side*cos-.17*sin,z=pos.y-side*sin-.17*cos
+      const x=pos.x-side*forwardZ+.17*forwardX, z=pos.y+side*forwardX+.17*forwardZ
       const wet=transit.age.value>.5?T.MathUtils.smoothstep(waterMargin(x,z),0,.21):0
       if(wet>0)splash(x,z,t)
       audio.step(speed,Math.abs(pos.x)>2.95,wet,side)
     }
-    audio.position(pos.x,pos.y,yaw)
+    audio.position(pos.x,pos.y,audioYaw)
     weight=damp(weight,clamp(speed/1.67,0,1.39),12,dt)
-    const shift=Math.sin(cycle)
-    const bob=-Math.cos(cycle*2)
-    const sway=weight*.04*shift+.002*Math.sin(t*1.4)
-    const breath=.0039*Math.sin(t*1.74)
-    const y=1.563-.603*crouch+weight*(bob*.026+Math.sin(cycle*4)*.004)+breath
-    height=damp(height,y,39,dt)
-    roll=damp(roll,clamp((yaw-aim)*.087,-.048,.048)-.013*strafe-.014*weight*shift,12,dt)
-    camera.rotation.set(pitch+weight*(bob*.005+.0037*Math.sin(cycle*4))+breath*.41,
-      yaw+.007*shift*weight+.0014*Math.sin(t*1.22),roll+.0018*Math.cos(t*.84),'YXZ')
-    camera.position.set(pos.x+cos*sway,height,pos.y-sin*sway)
-    if(time>=0) {
-      const kick=.51*tremor(time,.68)+tremor(time,reveal)+1.26*tremor(time,collapse)
-      const tide=transit.field.value.z
-      camera.rotation.x+=.032*kick+.0026*tide*Math.sin(1.9*time)
-      camera.rotation.y+=.009*kick*Math.cos(63*time)
-      camera.rotation.z+=.019*kick+.014*tide*Math.cos(.79*time)
-      camera.position.y+=.058*kick
-    }
     return weight
+  }
+
+  return {
+    step(dt:number,t:number){
+      const time=transit.seconds
+      if(time<0){
+        manual=false
+        turnFrom=undefined
+      }
+      move(857*dt*(down('ArrowRight')-down('ArrowLeft')),631*dt*(down('ArrowDown')-down('ArrowUp')))
+      const strafe=clamp(down('KeyD')-down('KeyA')+stickX,-1,1)
+      const forward=clamp(down('KeyW')-down('KeyS')+stickY,-1,1)
+      const stickMag=Math.hypot(stickX,stickY)
+      // Only a stationary viewer glances up automatically. Any look or walking
+      // input takes over immediately, from the angle already on screen.
+      if(!transit.manual && time>.4 && time<4.5) {
+        if(strafe||forward)manual=true
+        if(!manual){
+          if(turnFrom===undefined){turnFrom=aim;tiltFrom=tilt}
+          const u=T.MathUtils.smootherstep(time,.67,4.18)
+          const arc=-.396-turnFrom
+          aim=turnFrom+Math.atan2(Math.sin(arc),Math.cos(arc))*u
+          tilt=T.MathUtils.lerp(tiltFrom,.117,u)
+        }
+      }
+      yaw=damp(yaw,aim,26,dt)
+      pitch=damp(pitch,tilt,25,dt)
+      crouch=damp(crouch,Math.max(down('KeyC'),crouchToggle?1:0),10,dt)
+      const fast=down('ShiftLeft')||down('ShiftRight')||stickMag>.85
+      const pace=(fast?3.12:1.69)*(1-crouch*.58)
+      const moveScale=Math.min(1,Math.hypot(strafe,forward))
+      const sin=Math.sin(yaw),cos=Math.cos(yaw)
+      advanceLocomotion(dt,t,strafe*cos-forward*sin,-forward*cos-strafe*sin,pace,moveScale,-sin,-cos,yaw)
+      const shift=Math.sin(cycle)
+      const bob=-Math.cos(cycle*2)
+      const sway=weight*.04*shift+.002*Math.sin(t*1.4)
+      const breath=.0039*Math.sin(t*1.74)
+      const y=1.563-.603*crouch+weight*(bob*.026+Math.sin(cycle*4)*.004)+breath
+      height=damp(height,y,39,dt)
+      roll=damp(roll,clamp((yaw-aim)*.087,-.048,.048)-.013*strafe-.014*weight*shift,12,dt)
+      camera.rotation.set(pitch+weight*(bob*.005+.0037*Math.sin(cycle*4))+breath*.41,
+        yaw+.007*shift*weight+.0014*Math.sin(t*1.22),roll+.0018*Math.cos(t*.84),'YXZ')
+      camera.position.set(pos.x+cos*sway,height,pos.y-sin*sway)
+      if(time>=0) {
+        const kick=.51*tremor(time,.68)+tremor(time,reveal)+1.26*tremor(time,collapse)
+        const tide=transit.field.value.z
+        camera.rotation.x+=.032*kick+.0026*tide*Math.sin(1.9*time)
+        camera.rotation.y+=.009*kick*Math.cos(63*time)
+        camera.rotation.z+=.019*kick+.014*tide*Math.cos(.79*time)
+        camera.position.y+=.058*kick
+      }
+      return weight
+    },
+    vrStep(dt:number,t:number,strafe:number,forward:number,fast:boolean,gazeDirX:number,gazeDirZ:number,gazeYaw:number){
+      const pace=fast?3.12:1.69
+      const moveScale=Math.min(1,Math.hypot(strafe,forward))
+      const dirX=forward*gazeDirX-strafe*gazeDirZ
+      const dirZ=forward*gazeDirZ+strafe*gazeDirX
+      const w=advanceLocomotion(dt,t,dirX,dirZ,pace,moveScale,gazeDirX,gazeDirZ,gazeYaw)
+      return {x:pos.x,z:pos.y,weight:w}
+    },
+    begin,
+    restart(){
+      restart()
+      return {x:pos.x,z:pos.y,yaw}
+    },
+    getPose(){
+      return {x:pos.x,z:pos.y,yaw}
+    },
+    syncPose(x:number,z:number,yawVal:number){
+      pos.set(x,z)
+      constrain(pos)
+      aim=yaw=yawVal
+      velocity.set(0,0)
+    }
   }
 }

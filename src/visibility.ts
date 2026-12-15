@@ -5,6 +5,9 @@ import { yieldPage } from './startup'
 type Span={box:T.Box3, start:number, end:number}
 type Stream={mesh:T.Mesh, box:T.Box3, spans:Span[]}
 const frustum=new T.Frustum()
+const frustums=[frustum,new T.Frustum()]
+let activeFrustums=1
+const camPos=new T.Vector3()
 const clip=new T.Matrix4()
 const crop=new T.Matrix4()
 
@@ -79,7 +82,11 @@ function strips(mesh:T.Mesh):Stream[]{
 }
 
 function intersects(box:T.Box3){
-  return box.max.y>=reflectionFloor.value && frustum.intersectsBox(box)
+  if(box.max.y<reflectionFloor.value)return false
+  for(let i=0;i<activeFrustums;i++){
+    if(frustums[i].intersectsBox(box))return true
+  }
+  return false
 }
 
 // Only the two fixed, world-space station models use these bounds. Moving
@@ -136,25 +143,38 @@ export async function sectionStation(root:T.Group) {
   // been captured. Each mirror needs its own selection, including off-screen
   // surfaces that only become visible through the water.
   return (camera:T.Camera,target:T.RenderTarget|null)=>{
-    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    // Restrict only the culling frustum to the sampled part of each mirror.
-    // Leave the projection, screen coordinates and LOD of reflected objects intact.
-    if(target?.scissorTest){
-      const {x,y,z:w,w:h}=target.scissor
-      const {width,height}=target
-      crop.set(width/w,0,0,(width-2*x-w)/w,
-        0,height/h,0,(2*y+h-height)/h,
-        0,0,1,0, 0,0,0,1)
-      clip.premultiply(crop)
+    const subCameras=(camera as T.ArrayCamera).isArrayCamera?(camera as T.ArrayCamera).cameras:null
+    if(subCameras && subCameras.length>0 && !target?.scissorTest){
+      activeFrustums=subCameras.length
+      for(let i=0;i<activeFrustums;i++){
+        if(!frustums[i])frustums[i]=new T.Frustum()
+        const sub=subCameras[i]
+        clip.multiplyMatrices(sub.projectionMatrix,sub.matrixWorldInverse)
+        frustums[i].setFromProjectionMatrix(clip,T.WebGPUCoordinateSystem,sub.reversedDepth)
+      }
+    }else{
+      activeFrustums=1
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      // Restrict only the culling frustum to the sampled part of each mirror.
+      // Leave the projection, screen coordinates and LOD of reflected objects intact.
+      if(target?.scissorTest){
+        const {x,y,z:w,w:h}=target.scissor
+        const {width,height}=target
+        crop.set(width/w,0,0,(width-2*x-w)/w,
+          0,height/h,0,(2*y+h-height)/h,
+          0,0,1,0, 0,0,0,1)
+        clip.premultiply(crop)
+      }
+      frustum.setFromProjectionMatrix(clip,T.WebGPUCoordinateSystem,camera.reversedDepth)
     }
-    frustum.setFromProjectionMatrix(clip,T.WebGPUCoordinateSystem,camera.reversedDepth)
+    camPos.setFromMatrixPosition(camera.matrixWorld)
     const scale=camera.projectionMatrix.elements[5]*Math.max(1,(target?.height??1080)/1080)
     const showStuds=reflectionFloor.value<-500
     for(const tile of paving){
       const box=tile.boundingBox!
       tile.visible=showStuds && intersects(box)
       if(!tile.visible)continue
-      const size=scale/box.distanceToPoint(camera.position)
+      const size=scale/box.distanceToPoint(camPos)
       tile.geometry=caps[size>.23?0:size>.077?1:2]
     }
     for(const {mesh,box,spans} of streams){

@@ -1,5 +1,7 @@
 const params = new URLSearchParams(location.search)
 
+export const isQuest = /OculusBrowser|Quest/i.test(navigator.userAgent)
+
 export const isMobile =
   params.get('mobile') === '1' ||
   (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ||
